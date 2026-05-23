@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Process Capability Analysis — JMP Style</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<style>
+/* ══════════════════════════════════════════
+   JMP-Style Design System
+   Font: system-ui (JMP uses system fonts)
+   Layout: collapsible sections, dense tables
+══════════════════════════════════════════ */
+:root {
+  --tr: 0.2s ease;
+}
+[data-theme="dark"] {
+  --bg:        #1e2128;
+  --bg2:       #252931;
+  --bg3:       #2d3240;
+  --panel:     #252931;
+  --panel-hd:  #2d3240;
+  --border:    #3a4055;
+  --border2:   #4a5270;
+  --text:      #d0d6e8;
+  --text-h:    #eef0f8;
+  --text-dim:  #6b7599;
+  --text-mid:  #9aa3c5;
+  --accent:    #4f8ef7;
+  --red:       #e05252;
+  --green:     #3dba7a;
+  --green2:    #2d9760;
+  --orange:    #e0923a;
+  --yellow:    #d4b84a;
+  --blue-lbl:  #5b9bf8;
+  --tbl-alt:   rgba(255,255,255,0.024);
+  --tbl-hd:    #2d3240;
+  --shadow:    rgba(0,0,0,0.4);
+  --within:    #4faff5;
+  --overall:   #999;
+}
+[data-theme="light"] {
+  --bg:        #f0f2f7;
+  --bg2:       #e8ebf2;
+  --bg3:       #dde1ec;
+  --panel:     #ffffff;
+  --panel-hd:  #e8ebf4;
+  --border:    #c8cedf;
+  --border2:   #a8b0cc;
+  --text:      #2a3050;
+  --text-h:    #111828;
+  --text-dim:  #8892b0;
+  --text-mid:  #5a6585;
+  --accent:    #2563eb;
+  --red:       #c0392b;
+  --green:     #1a7a4a;
+  --green2:    #15633c;
+  --orange:    #c0671a;
+  --yellow:    #a08010;
+  --blue-lbl:  #2563eb;
+  --tbl-alt:   rgba(0,0,0,0.025);
+  --tbl-hd:    #e8ebf4;
+  --shadow:    rgba(60,80,140,0.10);
+  --within:    #1a6abf;
+  --overall:   #666;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:13px;}
+body{
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  background:var(--bg); color:var(--text);
+  min-height:100vh; display:flex; flex-direction:column;
+  transition:background var(--tr),color var(--tr);
+  line-height:1.45;
+}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px;}
+
+/* ══ TOPBAR ══ */
+.topbar{
+  background:var(--panel);
+  border-bottom:1px solid var(--border);
+  height:44px;
+  display:flex; align-items:center; padding:0 14px; gap:10px;
+  position:sticky; top:0; z-index:200;
+  box-shadow:0 1px 6px var(--shadow);
+  flex-shrink:0;
+  transition:background var(--tr),border-color var(--tr);
+}
+.topbar-logo{
+  display:flex; align-items:center; gap:8px;
+  font-weight:700; font-size:0.9rem; color:var(--text-h);
+  letter-spacing:-0.01em;
+}
+.logo-sq{
+  width:26px;height:26px; border-radius:5px;
+  background:linear-gradient(135deg,#2563eb,#4f8ef7);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px; color:#fff; font-weight:800;
+  box-shadow:0 2px 8px rgba(79,142,247,.35);
+}
+.topbar-sub{font-size:0.7rem;color:var(--text-dim);font-weight:400;}
+.topbar-sep{flex:1;}
+.topbar-btns{display:flex;align-items:center;gap:6px;}
+
+/* Theme toggle — JMP style segmented */
+.theme-seg{
+  display:flex; border:1px solid var(--border2);
+  border-radius:5px; overflow:hidden; height:26px;
+}
+.theme-seg button{
+  padding:0 10px; border:none; cursor:pointer;
+  font-size:0.72rem; font-weight:600;
+  background:transparent; color:var(--text-dim);
+  font-family:inherit; transition:all var(--tr);
+  display:flex;align-items:center;gap:4px;
+}
+.theme-seg button.on{
+  background:var(--accent); color:#fff;
+}
+
+.tbtn{
+  display:flex; align-items:center; gap:5px;
+  padding:0 10px; height:26px;
+  border:1px solid var(--border2); border-radius:5px;
+  background:var(--panel-hd); color:var(--text);
+  font-size:0.72rem; font-weight:600;
+  cursor:pointer; transition:all var(--tr); font-family:inherit;
+}
+.tbtn:hover{border-color:var(--accent);color:var(--accent);}
+.tbtn.green{background:#1e6b3e;border-color:#2d9760;color:#7dfcb3;}
+.tbtn.green:hover{background:#1a5c35;}
+.tbtn.red{background:#6b1e1e;border-color:#c03030;color:#ffaaaa;}
+.tbtn.red:hover{background:#5c1a1a;}
+svg.ic{flex-shrink:0;}
+
+/* ══ LAYOUT ══ */
+.wrap{display:flex;flex:1;min-height:0;overflow:hidden;}
+
+/* ══ LEFT INPUT PANEL ══ */
+.input-panel{
+  width:236px; flex-shrink:0;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex; flex-direction:column;
+  overflow-y:auto;
+  transition:background var(--tr),border-color var(--tr);
+}
+
+/* JMP-style panel section header */
+.pn-hd{
+  display:flex; align-items:center; gap:6px;
+  padding:6px 10px;
+  background:var(--panel-hd);
+  border-bottom:1px solid var(--border);
+  font-size:0.72rem; font-weight:700;
+  color:var(--text-h);
+  letter-spacing:0.03em;
+  text-transform:uppercase;
+  cursor:pointer;
+  user-select:none;
+  transition:background var(--tr);
+}
+.pn-hd:hover{background:var(--bg3);}
+.pn-hd .tri{
+  font-size:0.6rem; color:var(--text-dim);
+  transition:transform .15s; display:inline-block;
+}
+.pn-hd.collapsed .tri{transform:rotate(-90deg);}
+.pn-body{padding:10px; transition:background var(--tr);}
+.pn-body.hidden{display:none;}
+
+.field-row{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:8px; margin-bottom:7px;
+}
+.field-row:last-child{margin-bottom:0;}
+.field-row label{
+  font-size:0.72rem; color:var(--text-mid); flex:1;
+  white-space:nowrap;
+}
+.field-row input[type=number],
+.field-row input[type=text],
+.field-row select{
+  width:90px; flex-shrink:0;
+  padding:3px 6px;
+  background:var(--bg2); border:1px solid var(--border2);
+  border-radius:3px; color:var(--text-h);
+  font-family:'Courier New',monospace; font-size:0.78rem;
+  outline:none; text-align:right;
+  transition:border-color var(--tr),background var(--tr);
+}
+.field-row input:focus,
+.field-row select:focus{border-color:var(--accent);background:var(--bg);}
+
+/* Radio group */
+.radio-group{display:flex;flex-direction:column;gap:5px;margin-bottom:8px;}
+.radio-group label{
+  display:flex;align-items:center;gap:6px;
+  font-size:0.75rem; color:var(--text); cursor:pointer;
+}
+input[type=radio]{accent-color:var(--accent);width:13px;height:13px;}
+
+/* File drop */
+.drop-z{
+  border:1.5px dashed var(--border2); border-radius:5px;
+  padding:12px 8px; text-align:center; cursor:pointer;
+  position:relative; background:var(--bg2);
+  transition:all var(--tr);
+}
+.drop-z:hover,.drop-z.over{border-color:var(--green);background:color-mix(in srgb,var(--green) 6%,var(--bg2));}
+.drop-z input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-z .di{font-size:1.4rem;margin-bottom:4px;}
+.drop-z .dt{font-size:0.7rem;color:var(--text-dim);line-height:1.4;}
+.drop-ok{font-size:0.7rem;color:var(--green);font-weight:700;margin-top:5px;display:none;}
+
+/* Column select */
+.col-map{display:none;margin-top:8px;}
+.col-map.vis{display:block;}
+.col-map label{font-size:0.68rem;color:var(--text-dim);display:block;margin-bottom:3px;}
+.col-map select{
+  width:100%;padding:4px 7px;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:3px;color:var(--text-h);
+  font-family:inherit;font-size:0.75rem;outline:none;
+}
+
+/* Manual textarea */
+.data-ta{
+  width:100%;height:120px;resize:vertical;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:3px;color:var(--text-h);
+  font-family:'Courier New',monospace;font-size:0.72rem;
+  padding:5px 7px;outline:none;line-height:1.6;
+  transition:border-color var(--tr);
+}
+.data-ta:focus{border-color:var(--accent);}
+
+/* Gen grid */
+.gen-g{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;}
+.gen-g label{font-size:0.68rem;color:var(--text-dim);display:block;margin-bottom:2px;}
+.gen-g input{
+  width:100%;padding:3px 6px;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:3px;color:var(--text-h);
+  font-family:'Courier New',monospace;font-size:0.75rem;
+  outline:none;text-align:right;
+}
+
+/* Data count badge */
+.n-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  background:color-mix(in srgb,var(--accent) 12%,var(--bg2));
+  border:1px solid color-mix(in srgb,var(--accent) 25%,var(--border));
+  color:var(--accent); border-radius:3px;
+  padding:1px 7px; font-size:0.68rem; font-weight:700;
+  font-family:'Courier New',monospace; margin-bottom:6px;
+}
+
+/* Buttons */
+.btn-full{
+  width:100%;padding:6px;border-radius:4px;border:none;
+  font-family:inherit;font-size:0.78rem;font-weight:700;
+  cursor:pointer;transition:all var(--tr);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  margin-top:4px;
+}
+.btn-gen{background:var(--bg3);border:1px solid var(--border2);color:var(--text);}
+.btn-gen:hover{border-color:var(--accent);color:var(--accent);}
+.btn-calc{
+  background:var(--accent);color:#fff;
+  box-shadow:0 2px 10px color-mix(in srgb,var(--accent) 35%,transparent);
+}
+.btn-calc:hover{filter:brightness(1.1);}
+
+/* ══ MAIN REPORT AREA ══ */
+.report-area{
+  flex:1; overflow-y:auto; padding:14px 16px;
+  display:flex; flex-direction:column; gap:0;
+}
+
+/* JMP Section Containers — collapsible */
+.jmp-section{
+  border:1px solid var(--border);
+  border-radius:6px;
+  overflow:hidden;
+  margin-bottom:12px;
+  background:var(--panel);
+  box-shadow:0 1px 4px var(--shadow);
+  transition:background var(--tr),border-color var(--tr);
+}
+.jmp-sec-hd{
+  display:flex; align-items:center; gap:7px;
+  padding:7px 12px;
+  background:var(--panel-hd);
+  border-bottom:1px solid var(--border);
+  cursor:pointer; user-select:none;
+  transition:background var(--tr);
+}
+.jmp-sec-hd:hover{background:var(--bg3);}
+.jmp-sec-hd .tri{font-size:0.58rem;color:var(--text-dim);transition:transform .15s;}
+.jmp-sec-hd.collapsed .tri{transform:rotate(-90deg);}
+.jmp-sec-hd .sec-title{
+  font-size:0.78rem;font-weight:700;color:var(--text-h);
+  letter-spacing:0.02em;
+}
+.jmp-sec-hd .sec-sub{
+  font-size:0.68rem;color:var(--text-dim);margin-left:6px;
+}
+/* Red square bullet — JMP style */
+.jmp-bullet{
+  width:10px;height:10px; border-radius:2px; flex-shrink:0;
+}
+.bl-red{background:#e05252;}
+.bl-blue{background:#4f8ef7;}
+.bl-green{background:#3dba7a;}
+.bl-orange{background:#e0923a;}
+
+.jmp-sec-body{padding:14px;}
+.jmp-sec-body.hidden{display:none;}
+
+/* ══ TOP ROW: Histogram + Process Summary ══ */
+.top-row{
+  display:grid;
+  grid-template-columns:1fr 300px;
+  gap:0;
+}
+.hist-wrap{
+  padding:14px;
+  border-right:1px solid var(--border);
+}
+.chart-area{height:240px;position:relative;}
+.chart-legend{
+  display:flex;align-items:center;gap:16px;
+  margin-top:8px; font-size:0.7rem; color:var(--text-mid);
+}
+.leg-item{display:flex;align-items:center;gap:5px;}
+.leg-line{width:22px;height:2px;display:inline-block;}
+.leg-dot{width:10px;height:10px;border-radius:2px;display:inline-block;}
+
+/* Process Summary (right of histogram) */
+.proc-summary{padding:14px;}
+.ps-title{
+  font-size:0.72rem;font-weight:700;color:var(--text-h);
+  text-transform:uppercase;letter-spacing:0.05em;
+  margin-bottom:8px; padding-bottom:5px;
+  border-bottom:1px solid var(--border);
+}
+.ps-table{width:100%;border-collapse:collapse;}
+.ps-table tr{border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);}
+.ps-table tr:last-child{border-bottom:none;}
+.ps-table td{padding:4px 0;font-size:0.78rem;}
+.ps-table td:first-child{color:var(--text-mid);width:55%;}
+.ps-table td:last-child{
+  font-family:'Courier New',monospace;
+  font-weight:600; color:var(--text-h); text-align:right;
+}
+.ps-note{font-size:0.65rem;color:var(--text-dim);margin-top:10px;font-style:italic;line-height:1.4;}
+
+/* ══ CAPABILITY TABLES ══ */
+.cap-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+}
+.cap-sub-title{
+  font-size:0.72rem;font-weight:700;color:var(--text-h);
+  text-transform:uppercase;letter-spacing:0.04em;
+  margin-bottom:8px;padding-bottom:5px;
+  border-bottom:2px solid var(--border2);
+}
+
+/* JMP capability index table */
+.idx-table{width:100%;border-collapse:collapse;font-size:0.78rem;}
+.idx-table thead tr{background:var(--tbl-hd);}
+.idx-table th{
+  padding:5px 10px;text-align:right;
+  font-size:0.68rem;font-weight:700;
+  color:var(--text-dim);letter-spacing:0.05em;
+  text-transform:uppercase; border-bottom:1px solid var(--border2);
+}
+.idx-table th:first-child{text-align:left;}
+.idx-table tbody tr{border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent);}
+.idx-table tbody tr:last-child{border-bottom:none;}
+.idx-table tbody tr:nth-child(even){background:var(--tbl-alt);}
+.idx-table tbody tr:hover td{background:color-mix(in srgb,var(--accent) 5%,transparent);}
+.idx-table td{padding:5px 10px;text-align:right;font-family:'Courier New',monospace;}
+.idx-table td:first-child{
+  text-align:left;font-family:inherit;
+  font-weight:700;color:var(--text-h);font-family:inherit;
+}
+.idx-table td.est{color:var(--text-h);font-weight:700;}
+.idx-table td.lo{color:var(--text-mid);}
+.idx-table td.hi{color:var(--text-mid);}
+
+/* CI bar mini visual */
+.ci-wrap{display:flex;align-items:center;gap:6px;}
+.ci-bar{
+  height:6px;border-radius:3px;flex:1;
+  background:var(--bg3); position:relative;
+  min-width:60px;
+}
+.ci-fill{
+  position:absolute;top:0;height:100%;border-radius:3px;
+  background:var(--accent);opacity:0.45;
+}
+.ci-dot{
+  position:absolute;top:50%;transform:translate(-50%,-50%);
+  width:8px;height:8px;border-radius:50%;
+  background:var(--accent); border:1.5px solid var(--panel);
+}
+
+/* ══ NONCONFORMANCE TABLE ══ */
+.nc-table{width:100%;border-collapse:collapse;font-size:0.78rem;}
+.nc-table thead tr{background:var(--tbl-hd);}
+.nc-table th{
+  padding:5px 12px;text-align:right;
+  font-size:0.68rem;font-weight:700;color:var(--text-dim);
+  letter-spacing:0.05em;text-transform:uppercase;
+  border-bottom:1px solid var(--border2);
+}
+.nc-table th:first-child{text-align:left;}
+.nc-table tbody tr{border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent);}
+.nc-table tbody tr:last-child{border-bottom:none;}
+.nc-table tbody tr:nth-child(even){background:var(--tbl-alt);}
+.nc-table td{padding:5px 12px;text-align:right;font-family:'Courier New',monospace;}
+.nc-table td:first-child{text-align:left;font-family:inherit;color:var(--text);}
+.nc-total td{font-weight:700;color:var(--red)!important;border-top:1px solid var(--border2);}
+
+/* ══ INTERPRETATION ══ */
+.interp-box{
+  border-radius:4px; padding:12px 16px;
+  border-left:4px solid var(--border2);
+  background:var(--bg2);
+}
+.interp-box.good{border-left-color:var(--green);}
+.interp-box.warn{border-left-color:var(--yellow);}
+.interp-box.bad {border-left-color:var(--red);}
+.interp-status{font-size:0.95rem;font-weight:700;margin-bottom:5px;}
+.interp-desc{font-size:0.78rem;color:var(--text-mid);line-height:1.55;}
+
+/* ══ GUIDE TABLE ══ */
+.guide-table{width:100%;border-collapse:collapse;font-size:0.78rem;}
+.guide-table thead tr{background:var(--tbl-hd);}
+.guide-table th{
+  padding:5px 12px;text-align:left;
+  font-size:0.68rem;font-weight:700;color:var(--text-dim);
+  letter-spacing:0.05em;text-transform:uppercase;
+  border-bottom:1px solid var(--border2);
+}
+.guide-table tbody tr{border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent);}
+.guide-table tbody tr:last-child{border-bottom:none;}
+.guide-table tbody tr:nth-child(even){background:var(--tbl-alt);}
+.guide-table tbody tr.active-g{
+  background:color-mix(in srgb,var(--accent) 10%,var(--bg2))!important;
+}
+.guide-table td{padding:5px 12px;}
+.guide-table td:nth-child(3){font-weight:700;}
+.c-red{color:var(--red);}
+.c-yellow{color:var(--yellow);}
+.c-green{color:var(--green);}
+.c-blue{color:var(--blue-lbl);}
+
+/* ══ FOOTER ══ */
+.footer{
+  height:24px; background:var(--panel);
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 14px;
+  font-size:0.65rem;color:var(--text-dim);
+  font-family:'Courier New',monospace;
+  flex-shrink:0; gap:16px;
+  transition:background var(--tr);
+}
+.f-dot{width:5px;height:5px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 5px var(--green);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.f-sep{flex:1;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-logo">
+    <div class="logo-sq">C</div>
+    <div>
+      <div>Process Capability Analysis</div>
+      <div class="topbar-sub">Cp · Cpk · Pp · Ppk · Cpm · Confidence Intervals</div>
+    </div>
+  </div>
+  <div class="topbar-sep"></div>
+  <div class="topbar-btns">
+    <div class="theme-seg">
+      <button id="btnLight" onclick="setTheme('light')">☀ Light</button>
+      <button id="btnDark"  onclick="setTheme('dark')" class="on">🌙 Dark</button>
+    </div>
+    <button class="tbtn green" onclick="exportExcel()">
+      <svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+      Excel
+    </button>
+    <button class="tbtn red" onclick="exportPDF()">
+      <svg class="ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      PDF
+    </button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- LEFT INPUT PANEL -->
+  <aside class="input-panel">
+
+    <!-- Spec Limits -->
+    <div class="pn-hd" onclick="togglePanel(this)">
+      <span class="tri">▼</span> Specification Limits
+    </div>
+    <div class="pn-body">
+      <div class="field-row"><label>LSL</label><input type="number" id="valLSL" value="9.800" step="0.001"></div>
+      <div class="field-row"><label>Target</label><input type="number" id="valTarget" value="10.000" step="0.001"></div>
+      <div class="field-row"><label>USL</label><input type="number" id="valUSL" value="10.200" step="0.001"></div>
+      <div class="field-row"><label>Part / Process</label>
+        <input type="text" id="partName" value="Shaft Dia." style="text-align:left;width:90px;font-family:inherit;">
+      </div>
+    </div>
+
+    <!-- Data Input -->
+    <div class="pn-hd" onclick="togglePanel(this)">
+      <span class="tri">▼</span> Data Input
+    </div>
+    <div class="pn-body">
+      <div class="radio-group">
+        <label><input type="radio" name="inMode" value="manual" checked onchange="switchMode()"> Manual / Paste</label>
+        <label><input type="radio" name="inMode" value="file"   onchange="switchMode()"> Import Excel / CSV</label>
+        <label><input type="radio" name="inMode" value="gen"    onchange="switchMode()"> Generate Random</label>
+      </div>
+
+      <!-- Manual -->
+      <div id="panelManual">
+        <div class="n-badge" id="manualBadge">0 values</div>
+        <textarea class="data-ta" id="manualTA" placeholder="One value per line&#10;10.02&#10;9.98&#10;10.01..." oninput="syncManual()">10.02
+9.98
+10.01
+10.03
+9.97
+10.00
+10.05
+9.96
+10.02
+9.99
+10.01
+10.04
+9.98
+10.00
+10.02
+9.97
+10.03
+10.01
+9.99
+10.00
+10.02
+9.98
+10.01
+10.03
+9.97
+10.00
+10.02
+9.99
+10.01
+9.98
+10.04
+10.00
+9.96
+10.02
+9.99
+10.01
+10.03
+9.98
+10.00
+10.01
+9.97
+10.02
+10.04
+9.99
+10.00
+10.01
+9.98
+10.03
+9.96
+10.02
+10.00
+9.99
+10.01
+10.02
+9.97
+10.03
+10.01
+9.99
+10.00
+10.02
+9.98
+10.01
+10.03
+9.97
+10.00
+10.02
+9.99
+10.01
+9.98
+10.04
+10.00
+9.96
+10.02
+9.99
+10.01
+10.03
+9.98
+10.00
+10.01
+9.97
+10.02
+10.04
+9.99
+10.00
+10.01
+9.98
+10.03
+9.96
+10.02
+10.00
+9.99
+10.01
+10.02
+9.97
+10.03
+10.01
+9.99
+10.00
+10.02
+9.98</textarea>
+      </div>
+
+      <!-- File -->
+      <div id="panelFile" style="display:none;">
+        <div class="drop-z" id="dropZ">
+          <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+          <div class="di">📂</div>
+          <div class="dt">Drop file here or click<br><span style="color:var(--text-dim);">.xlsx · .xls · .csv</span></div>
+          <div class="drop-ok" id="dropOk">✔ Loaded</div>
+        </div>
+        <div class="col-map" id="colMap">
+          <label>Select data column</label>
+          <select id="colSel" onchange="applyCol()"></select>
+          <div class="n-badge" id="fileBadge" style="margin-top:6px;">0 values</div>
+        </div>
+      </div>
+
+      <!-- Generate -->
+      <div id="panelGen" style="display:none;">
+        <div class="gen-g">
+          <div><label>Mean (μ)</label><input type="number" id="genMu" value="10.000" step="0.001"></div>
+          <div><label>Std Dev (σ)</label><input type="number" id="genSig" value="0.040" step="0.001"></div>
+          <div><label>N</label><input type="number" id="genN" value="100"></div>
+          <div><label>Distribution</label>
+            <select id="genDist" style="width:100%;padding:3px;background:var(--bg2);border:1px solid var(--border2);border-radius:3px;color:var(--text-h);font-size:0.72rem;outline:none;">
+              <option>Normal</option><option>Skewed+</option><option>Skewed−</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn-full btn-gen" onclick="generateData()">⟳ Generate</button>
+      </div>
+    </div>
+
+    <!-- Options -->
+    <div class="pn-hd" onclick="togglePanel(this)">
+      <span class="tri">▼</span> Options
+    </div>
+    <div class="pn-body">
+      <div class="field-row"><label>Histogram Bins</label>
+        <select id="binCount" style="width:90px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border2);border-radius:3px;color:var(--text-h);font-size:0.75rem;outline:none;">
+          <option value="10">10</option><option value="15">15</option>
+          <option value="20" selected>20 (auto)</option>
+          <option value="25">25</option><option value="30">30</option>
+        </select>
+      </div>
+      <div class="field-row"><label>CI Level</label>
+        <select id="ciLevel" style="width:90px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border2);border-radius:3px;color:var(--text-h);font-size:0.75rem;outline:none;">
+          <option value="0.95" selected>95%</option>
+          <option value="0.90">90%</option><option value="0.99">99%</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Calculate button pinned at bottom -->
+    <div style="padding:10px;margin-top:auto;border-top:1px solid var(--border);">
+      <button class="btn-full btn-calc" onclick="runCalc()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Calculate
+      </button>
+    </div>
+  </aside>
+
+  <!-- REPORT AREA -->
+  <div class="report-area" id="reportArea">
+
+    <!-- 1. Process Capability + Histogram -->
+    <div class="jmp-section">
+      <div class="jmp-sec-hd" onclick="toggleJMP(this)">
+        <span class="tri">▼</span>
+        <span class="jmp-bullet bl-red"></span>
+        <span class="sec-title">Process Capability</span>
+        <span class="jmp-bullet bl-red" style="margin-left:8px;"></span>
+        <span class="sec-title" id="capPartName">height Capability</span>
+      </div>
+      <div class="jmp-sec-body" style="padding:0;">
+
+        <!-- Histogram sub-section -->
+        <div class="jmp-section" style="margin:10px;box-shadow:none;">
+          <div class="jmp-sec-hd" onclick="toggleJMP(this)">
+            <span class="tri">▼</span>
+            <span class="jmp-bullet bl-red"></span>
+            <span class="sec-title">Histogram</span>
+          </div>
+          <div class="jmp-sec-body" style="padding:0;">
+            <div class="top-row">
+              <!-- Chart -->
+              <div class="hist-wrap">
+                <div class="chart-area"><canvas id="capChart"></canvas></div>
+                <div class="chart-legend">
+                  <div class="leg-item">
+                    <span class="leg-line" style="background:var(--overall);border-top:2px dashed var(--overall);"></span>
+                    Overall
+                  </div>
+                  <div class="leg-item">
+                    <span class="leg-line" style="background:var(--within);"></span>
+                    Within
+                  </div>
+                  <div class="leg-item">
+                    <span class="leg-dot" style="background:rgba(80,160,230,0.55);"></span>
+                    Data
+                  </div>
+                </div>
+              </div>
+              <!-- Process Summary -->
+              <div class="proc-summary">
+                <div class="ps-title">▼ Process Summary</div>
+                <table class="ps-table">
+                  <tr><td>LSL</td><td id="ps-lsl">—</td></tr>
+                  <tr><td>Target</td><td id="ps-tgt">—</td></tr>
+                  <tr><td>USL</td><td id="ps-usl">—</td></tr>
+                  <tr><td>N</td><td id="ps-n">—</td></tr>
+                  <tr><td>Sample Mean</td><td id="ps-mean">—</td></tr>
+                  <tr><td>Within Sigma</td><td id="ps-sigw">—</td></tr>
+                  <tr><td>Overall Sigma</td><td id="ps-sigo">—</td></tr>
+                  <tr><td>Stability Index</td><td id="ps-si">—</td></tr>
+                </table>
+                <div class="ps-note">Within sigma estimated by average moving range.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Capability Tables -->
+        <div class="jmp-section" style="margin:0 10px 10px;">
+          <div class="jmp-sec-hd" onclick="toggleJMP(this)">
+            <span class="tri">▼</span>
+            <span class="jmp-bullet bl-blue"></span>
+            <span class="sec-title">Within &amp; Overall Sigma Capability</span>
+          </div>
+          <div class="jmp-sec-body">
+            <div class="cap-row">
+              <!-- Within -->
+              <div>
+                <div class="cap-sub-title">▼ Within Sigma Capability</div>
+                <table class="idx-table">
+                  <thead>
+                    <tr>
+                      <th>Index</th>
+                      <th>Estimate</th>
+                      <th>Lower <span id="ci-pct-w">95</span>%</th>
+                      <th>Upper <span id="ci-pct-w2">95</span>%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Cpk</td><td class="est" id="w-cpk">—</td><td class="lo" id="w-cpk-lo">—</td><td class="hi" id="w-cpk-hi">—</td></tr>
+                    <tr><td>Cpl</td><td class="est" id="w-cpl">—</td><td class="lo" id="w-cpl-lo">—</td><td class="hi" id="w-cpl-hi">—</td></tr>
+                    <tr><td>Cpu</td><td class="est" id="w-cpu">—</td><td class="lo" id="w-cpu-lo">—</td><td class="hi" id="w-cpu-hi">—</td></tr>
+                    <tr><td>Cp</td> <td class="est" id="w-cp">—</td> <td class="lo" id="w-cp-lo">—</td> <td class="hi" id="w-cp-hi">—</td></tr>
+                    <tr><td>Cpm</td><td class="est" id="w-cpm">—</td><td class="lo" id="w-cpm-lo">—</td><td class="hi" id="w-cpm-hi">—</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <!-- Overall -->
+              <div>
+                <div class="cap-sub-title">▼ Overall Sigma Capability</div>
+                <table class="idx-table">
+                  <thead>
+                    <tr>
+                      <th>Index</th>
+                      <th>Estimate</th>
+                      <th>Lower <span id="ci-pct-o">95</span>%</th>
+                      <th>Upper <span id="ci-pct-o2">95</span>%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Ppk</td><td class="est" id="o-ppk">—</td><td class="lo" id="o-ppk-lo">—</td><td class="hi" id="o-ppk-hi">—</td></tr>
+                    <tr><td>Ppl</td><td class="est" id="o-ppl">—</td><td class="lo" id="o-ppl-lo">—</td><td class="hi" id="o-ppl-hi">—</td></tr>
+                    <tr><td>Ppu</td><td class="est" id="o-ppu">—</td><td class="lo" id="o-ppu-lo">—</td><td class="hi" id="o-ppu-hi">—</td></tr>
+                    <tr><td>Pp</td> <td class="est" id="o-pp">—</td> <td class="lo" id="o-pp-lo">—</td> <td class="hi" id="o-pp-hi">—</td></tr>
+                    <tr><td>Cpm</td><td class="est" id="o-cpm">—</td><td class="lo" id="o-cpm-lo">—</td><td class="hi" id="o-cpm-hi">—</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nonconformance -->
+        <div class="jmp-section" style="margin:0 10px 10px;">
+          <div class="jmp-sec-hd" onclick="toggleJMP(this)">
+            <span class="tri">▼</span>
+            <span class="jmp-bullet bl-orange"></span>
+            <span class="sec-title">Nonconformance</span>
+          </div>
+          <div class="jmp-sec-body">
+            <table class="nc-table">
+              <thead>
+                <tr>
+                  <th>Portion</th>
+                  <th>Observed %</th>
+                  <th>Expected Within %</th>
+                  <th>Expected Overall %</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Below LSL</td><td id="nc-obs-lo">—</td><td id="nc-w-lo">—</td><td id="nc-o-lo">—</td></tr>
+                <tr><td>Above USL</td><td id="nc-obs-hi">—</td><td id="nc-w-hi">—</td><td id="nc-o-hi">—</td></tr>
+                <tr class="nc-total"><td>Total Outside</td><td id="nc-obs-tot">—</td><td id="nc-w-tot">—</td><td id="nc-o-tot">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 2. Interpretation -->
+    <div class="jmp-section">
+      <div class="jmp-sec-hd" onclick="toggleJMP(this)">
+        <span class="tri">▼</span>
+        <span class="jmp-bullet bl-green"></span>
+        <span class="sec-title">Process Interpretation</span>
+      </div>
+      <div class="jmp-sec-body">
+        <div class="interp-box" id="interpBox">
+          <div class="interp-status" id="interpStatus">— รอการคำนวณ —</div>
+          <div class="interp-desc" id="interpDesc">กรุณากรอกข้อมูลแล้วกด Calculate</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Reference Guide -->
+    <div class="jmp-section">
+      <div class="jmp-sec-hd collapsed" onclick="toggleJMP(this)">
+        <span class="tri">▼</span>
+        <span class="jmp-bullet bl-blue"></span>
+        <span class="sec-title">Capability Index Reference Guide</span>
+      </div>
+      <div class="jmp-sec-body hidden">
+        <table class="guide-table">
+          <thead>
+            <tr><th>Index Value</th><th>Capability Level</th><th>Performance</th><th>Recommended Action</th></tr>
+          </thead>
+          <tbody>
+            <tr id="g0"><td>&lt; 1.00</td><td>Not Capable</td><td class="c-red">Poor</td><td>หยุดสายการผลิต ตรวจสอบสาเหตุทันที</td></tr>
+            <tr id="g1"><td>1.00 – 1.33</td><td>Marginal</td><td class="c-yellow">Fair</td><td>เฝ้าระวังอย่างใกล้ชิด ดำเนินการปรับปรุง</td></tr>
+            <tr id="g2"><td>1.33 – 1.67</td><td>Capable</td><td class="c-green">Good</td><td>ตรวจสอบตามแผน รักษาระดับ</td></tr>
+            <tr id="g3"><td>&gt; 1.67</td><td>Highly Capable</td><td class="c-blue">Excellent</td><td>พิจารณาลด Inspection ทบทวน Spec</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- end report-area -->
+</div><!-- end wrap -->
+
+<footer class="footer">
+  <div class="f-dot"></div>
+  <span>Process Capability Analysis — JMP Style</span>
+  <span id="ft-n">N = —</span>
+  <div class="f-sep"></div>
+  <span id="ft-time">—</span>
+  <span>Chart.js · SheetJS</span>
+</footer>
+
+<script>
+/* ══════════════════════════════════════
+   STATE
+══════════════════════════════════════ */
+let appData = [];
+let rawJson = [];
+let chartInst = null;
+let isDark = true;
+let lastStats = null;
+
+/* ══ TIME ══ */
+setInterval(()=>{ document.getElementById('ft-time').textContent = new Date().toLocaleString('th-TH'); },1000);
+document.getElementById('ft-time').textContent = new Date().toLocaleString('th-TH');
+
+/* ══ THEME ══ */
+function setTheme(t) {
+  isDark = t==='dark';
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('btnLight').classList.toggle('on', !isDark);
+  document.getElementById('btnDark').classList.toggle('on', isDark);
+  if(chartInst && lastStats) buildChart(lastStats, appData);
+}
+
+/* ══ COLLAPSIBLE ══ */
+function togglePanel(hd) {
+  hd.classList.toggle('collapsed');
+  const body = hd.nextElementSibling;
+  if(body) body.classList.toggle('hidden');
+}
+function toggleJMP(hd) {
+  hd.classList.toggle('collapsed');
+  const body = hd.nextElementSibling;
+  if(body) body.classList.toggle('hidden');
+}
+
+/* ══ MODE SWITCH ══ */
+function switchMode() {
+  const v = document.querySelector('input[name=inMode]:checked').value;
+  document.getElementById('panelManual').style.display = v==='manual'?'':'none';
+  document.getElementById('panelFile').style.display   = v==='file'?'':'none';
+  document.getElementById('panelGen').style.display    = v==='gen'?'':'none';
+}
+
+/* ══ SYNC MANUAL ══ */
+function syncManual() {
+  const raw = document.getElementById('manualTA').value;
+  appData = raw.split(/[\n,\s]+/).map(Number).filter(v=>!isNaN(v)&&v!=='');
+  document.getElementById('manualBadge').textContent = appData.length + ' values';
+}
+
+/* ══ FILE IMPORT ══ */
+const dz = document.getElementById('dropZ');
+dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave', ()=>dz.classList.remove('over'));
+dz.addEventListener('drop', e=>{e.preventDefault();dz.classList.remove('over');handleFile({target:{files:e.dataTransfer.files}});});
+
+function handleFile(e) {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const wb = XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+    const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    rawJson = data;
+    const headers = data[0].map((h,i)=>h||'Col '+(i+1));
+    const sel = document.getElementById('colSel');
+    sel.innerHTML = '';
+    headers.forEach((h,i)=>{ const o=document.createElement('option');o.value=i;o.text=h;sel.appendChild(o); });
+    // auto pick first numeric
+    let best=0;
+    for(let c=0;c<headers.length;c++){
+      const vals=data.slice(1).map(r=>parseFloat(r[c])).filter(v=>!isNaN(v));
+      if(vals.length>data.length*0.5){best=c;break;}
+    }
+    sel.value=best;
+    document.getElementById('colMap').classList.add('vis');
+    document.getElementById('dropOk').style.display='block';
+    applyCol();
+    showToast('โหลดไฟล์สำเร็จ: '+file.name);
+  };
+  reader.readAsArrayBuffer(file);
+}
+function applyCol() {
+  const idx = parseInt(document.getElementById('colSel').value);
+  appData = rawJson.slice(1).map(r=>parseFloat(r[idx])).filter(v=>!isNaN(v));
+  document.getElementById('fileBadge').textContent = appData.length+' values';
+}
+
+/* ══ GENERATE ══ */
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function generateData() {
+  const mu=parseFloat(document.getElementById('genMu').value)||10;
+  const sig=parseFloat(document.getElementById('genSig').value)||0.04;
+  const n=parseInt(document.getElementById('genN').value)||100;
+  const dist=document.getElementById('genDist').value;
+  appData=[];
+  for(let i=0;i<n;i++){
+    let z=randn();
+    if(dist==='Skewed+') z=Math.abs(z)*0.9+randn()*0.1;
+    else if(dist==='Skewed−') z=-Math.abs(z)*0.9+randn()*0.1;
+    appData.push(parseFloat((mu+sig*z).toFixed(5)));
+  }
+  showToast('สร้างข้อมูล '+n+' ค่าสำเร็จ');
+  runCalc();
+}
+
+/* ══ STATS ══ */
+const mean = a=>a.reduce((s,v)=>s+v,0)/a.length;
+const stdDev = a=>{const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));};
+function sigmaWithin(a){const mr=a.slice(1).map((v,i)=>Math.abs(v-a[i]));return mean(mr)/1.128;}
+// Normal CDF (Abramowitz & Stegun)
+function normalCDF(x){
+  const t=1/(1+0.2316419*Math.abs(x));
+  const d=0.3989423*Math.exp(-x*x/2);
+  const p=d*t*(0.3193815+t*(-0.3565638+t*(1.7814779+t*(-1.8212560+t*1.3302744))));
+  return x<0?p:1-p;
+}
+function normalPDF(x){return Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);}
+// Confidence interval for Cpk (chi-square approximation)
+function cpkCI(cpk, n, alpha) {
+  const za = alpha===0.95?1.96:alpha===0.99?2.576:1.645;
+  const se = Math.sqrt((1/(9*n))+(cpk*cpk)/(2*(n-1)));
+  return [cpk-za*se, cpk+za*se];
+}
+function cpCI(cp, n, alpha) {
+  // Chi-square based CI for Cp
+  const chi_lo = alpha===0.95?0.95:alpha===0.99?0.99:0.90;
+  // approximate using normal
+  const za = alpha===0.95?1.96:alpha===0.99?2.576:1.645;
+  const se = cp/Math.sqrt(2*(n-1));
+  return [cp-za*se, cp+za*se];
+}
+function f4(v){return isFinite(v)?v.toFixed(4):'—';}
+function f6(v){return isFinite(v)?v.toFixed(6):'—';}
+function pct4(v){return isFinite(v)?v.toFixed(4):'—';}
+
+/* ══ MAIN CALC ══ */
+function runCalc() {
+  if(document.querySelector('input[name=inMode]:checked').value==='manual') syncManual();
+  const data=appData;
+  if(!data||data.length<4){showToast('ข้อมูลน้อยเกินไป (ต้องการ ≥ 4)','⚠');return;}
+
+  const lsl=parseFloat(document.getElementById('valLSL').value);
+  const tgt=parseFloat(document.getElementById('valTarget').value);
+  const usl=parseFloat(document.getElementById('valUSL').value);
+  const ci=parseFloat(document.getElementById('ciLevel').value);
+  const ciPct=Math.round(ci*100);
+  const part=document.getElementById('partName').value||'Process';
+
+  const n=data.length;
+  const mu=mean(data);
+  const sigO=stdDev(data);
+  const sigW=sigmaWithin(data);
+  const stab=sigO/sigW; // stability index
+
+  // Within
+  const cp =(usl-lsl)/(6*sigW);
+  const cpl=(mu-lsl)/(3*sigW);
+  const cpu=(usl-mu)/(3*sigW);
+  const cpk=Math.min(cpl,cpu);
+  const cpm=(usl-lsl)/(6*Math.sqrt(sigW*sigW+(mu-tgt)**2));
+
+  // Overall
+  const pp =(usl-lsl)/(6*sigO);
+  const ppl=(mu-lsl)/(3*sigO);
+  const ppu=(usl-mu)/(3*sigO);
+  const ppk=Math.min(ppl,ppu);
+  const cpmO=(usl-lsl)/(6*Math.sqrt(sigO*sigO+(mu-tgt)**2));
+
+  // CI
+  const [cpkLo,cpkHi]=cpkCI(cpk,n,ci);
+  const [cplLo,cplHi]=cpkCI(cpl,n,ci);
+  const [cpuLo,cpuHi]=cpkCI(cpu,n,ci);
+  const [cpLo,cpHi]=cpCI(cp,n,ci);
+  const [cpmLo,cpmHi]=cpCI(cpm,n,ci);
+  const [ppkLo,ppkHi]=cpkCI(ppk,n,ci);
+  const [pplLo,pplHi]=cpkCI(ppl,n,ci);
+  const [ppuLo,ppuHi]=cpkCI(ppu,n,ci);
+  const [ppLo,ppHi]=cpCI(pp,n,ci);
+  const [cpmOLo,cpmOHi]=cpCI(cpmO,n,ci);
+
+  // Nonconformance (observed)
+  const obsLo=data.filter(v=>v<lsl).length/n*100;
+  const obsHi=data.filter(v=>v>usl).length/n*100;
+  const obsT=obsLo+obsHi;
+  // Expected within
+  const ewLo=normalCDF((lsl-mu)/sigW)*100;
+  const ewHi=(1-normalCDF((usl-mu)/sigW))*100;
+  const ewT=ewLo+ewHi;
+  // Expected overall
+  const eoLo=normalCDF((lsl-mu)/sigO)*100;
+  const eoHi=(1-normalCDF((usl-mu)/sigO))*100;
+  const eoT=eoLo+eoHi;
+
+  lastStats={n,mu,sigW,sigO,stab,cp,cpl,cpu,cpk,cpm,pp,ppl,ppu,ppk,cpmO,lsl,tgt,usl,ci};
+
+  // CI labels
+  document.querySelectorAll('[id^=ci-pct]').forEach(el=>el.textContent=ciPct);
+
+  // Process Summary
+  document.getElementById('capPartName').textContent=part+' Capability';
+  document.getElementById('ps-lsl').textContent=lsl;
+  document.getElementById('ps-tgt').textContent=tgt;
+  document.getElementById('ps-usl').textContent=usl;
+  document.getElementById('ps-n').textContent=n;
+  document.getElementById('ps-mean').textContent=f6(mu);
+  document.getElementById('ps-sigw').textContent=f6(sigW);
+  document.getElementById('ps-sigo').textContent=f6(sigO);
+  document.getElementById('ps-si').textContent=f6(stab);
+
+  // Within table
+  const sw=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=f4(v);};
+  sw('w-cpk',cpk);sw('w-cpk-lo',cpkLo);sw('w-cpk-hi',cpkHi);
+  sw('w-cpl',cpl);sw('w-cpl-lo',cplLo);sw('w-cpl-hi',cplHi);
+  sw('w-cpu',cpu);sw('w-cpu-lo',cpuLo);sw('w-cpu-hi',cpuHi);
+  sw('w-cp',cp);  sw('w-cp-lo',cpLo);  sw('w-cp-hi',cpHi);
+  sw('w-cpm',cpm);sw('w-cpm-lo',cpmLo);sw('w-cpm-hi',cpmHi);
+
+  // Overall table
+  sw('o-ppk',ppk);sw('o-ppk-lo',ppkLo);sw('o-ppk-hi',ppkHi);
+  sw('o-ppl',ppl);sw('o-ppl-lo',pplLo);sw('o-ppl-hi',pplHi);
+  sw('o-ppu',ppu);sw('o-ppu-lo',ppuLo);sw('o-ppu-hi',ppuHi);
+  sw('o-pp',pp);  sw('o-pp-lo',ppLo);  sw('o-pp-hi',ppHi);
+  sw('o-cpm',cpmO);sw('o-cpm-lo',cpmOLo);sw('o-cpm-hi',cpmOHi);
+
+  // Nonconformance
+  const sp=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=pct4(v)+'%';};
+  sp('nc-obs-lo',obsLo);sp('nc-w-lo',ewLo);sp('nc-o-lo',eoLo);
+  sp('nc-obs-hi',obsHi);sp('nc-w-hi',ewHi);sp('nc-o-hi',eoHi);
+  sp('nc-obs-tot',obsT);sp('nc-w-tot',ewT);sp('nc-o-tot',eoT);
+
+  // Interpretation
+  const ib=document.getElementById('interpBox');
+  const is=document.getElementById('interpStatus');
+  const id2=document.getElementById('interpDesc');
+  ib.className='interp-box';
+  if(cpk>=1.67){
+    ib.classList.add('good'); is.style.color='var(--green)';
+    is.textContent='กระบวนการมีประสิทธิภาพสูงมาก (Highly Capable)';
+    id2.textContent='Cpk = '+cpk.toFixed(4)+' — ค่าความแปรปรวนอยู่ในเกณฑ์ดีเยี่ยม พิจารณาลดความถี่ในการตรวจสอบและทบทวน Specification';
+  } else if(cpk>=1.33){
+    ib.classList.add('good'); is.style.color='var(--green)';
+    is.textContent='กระบวนการมีความสามารถ (Capable)';
+    id2.textContent='Cpk = '+cpk.toFixed(4)+' — ผ่านเกณฑ์มาตรฐาน ควรรักษาระดับและตรวจสอบตามแผน';
+  } else if(cpk>=1.0){
+    ib.classList.add('warn'); is.style.color='var(--yellow)';
+    is.textContent='กระบวนการอยู่ในขั้นพอใช้ (Marginal)';
+    id2.textContent='Cpk = '+cpk.toFixed(4)+' — ควรปรับปรุงกระบวนการหรือลดความแปรปรวน เฝ้าระวังอย่างใกล้ชิด';
+  } else {
+    ib.classList.add('bad'); is.style.color='var(--red)';
+    is.textContent='กระบวนการไม่มีความสามารถ (Not Capable)';
+    id2.textContent='Cpk = '+cpk.toFixed(4)+' — ต้องดำเนินการแก้ไขทันที ตรวจสอบสาเหตุความแปรปรวนและปรับกระบวนการ';
+  }
+
+  // Guide highlight
+  ['g0','g1','g2','g3'].forEach((id,i)=>{
+    const r=document.getElementById(id); r.classList.remove('active-g');
+    if((i===0&&cpk<1)||(i===1&&cpk>=1&&cpk<1.33)||(i===2&&cpk>=1.33&&cpk<1.67)||(i===3&&cpk>=1.67))
+      r.classList.add('active-g');
+  });
+
+  document.getElementById('ft-n').textContent='N = '+n;
+  buildChart(lastStats, data);
+}
+
+/* ══ CHART ══ */
+function normalPDFfull(x,m,s){return Math.exp(-0.5*((x-m)/s)**2)/(s*Math.sqrt(2*Math.PI));}
+
+function buildChart(st, data) {
+  const bins=parseInt(document.getElementById('binCount').value)||20;
+  const lo=Math.min(...data,st.lsl)-(st.usl-st.lsl)*0.12;
+  const hi=Math.max(...data,st.usl)+(st.usl-st.lsl)*0.12;
+  const bw=(hi-lo)/bins;
+  const counts=Array(bins).fill(0);
+  const centers=Array.from({length:bins},(_,i)=>lo+bw*(i+0.5));
+  data.forEach(v=>{const idx=Math.min(Math.floor((v-lo)/bw),bins-1);if(idx>=0)counts[idx]++;});
+
+  const cx=Array.from({length:300},(_,i)=>lo+(hi-lo)*i/299);
+  const cyW=cx.map(x=>normalPDFfull(x,st.mu,st.sigW)*data.length*bw);
+  const cyO=cx.map(x=>normalPDFfull(x,st.mu,st.sigO)*data.length*bw);
+
+  const gColor=isDark?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.07)';
+  const tColor=isDark?'#6b7599':'#8892b0';
+
+  // vertical line plugin
+  const vlinePlugin={
+    id:'vlines',
+    afterDraw(chart){
+      const{ctx,chartArea:{top,bottom},scales:{x}}=chart;
+      const lines=[
+        {v:st.lsl,c:isDark?'#e05252':'#c0392b',lbl:'LSL',dash:[5,4]},
+        {v:st.usl,c:isDark?'#e05252':'#c0392b',lbl:'USL',dash:[5,4]},
+        {v:st.tgt,c:isDark?'#3dba7a':'#1a7a4a',lbl:'Target',dash:[5,4]},
+      ];
+      lines.forEach(({v,c,lbl,dash})=>{
+        if(v<x.min||v>x.max) return;
+        const px=x.getPixelForValue(v);
+        ctx.save();
+        ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.setLineDash(dash);
+        ctx.beginPath();ctx.moveTo(px,top);ctx.lineTo(px,bottom);ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle=c;ctx.font='bold 9px system-ui';ctx.textAlign='center';
+        ctx.fillText(lbl,px,top+10);
+        ctx.fillText(v.toFixed(3),px,top+20);
+        ctx.restore();
+      });
+    }
+  };
+
+  const canvas=document.getElementById('capChart');
+  if(chartInst) chartInst.destroy();
+  chartInst=new Chart(canvas,{
+    data:{
+      datasets:[
+        {type:'bar',
+         data:centers.map((c,i)=>({x:c,y:counts[i]})),
+         backgroundColor:'rgba(80,160,230,0.45)',
+         borderColor:'rgba(80,160,230,0.75)',
+         borderWidth:1,barPercentage:1,categoryPercentage:1,order:3},
+        {type:'line',
+         data:cx.map((x,i)=>({x,y:cyO[i]})),
+         borderColor:isDark?'rgba(180,180,180,0.7)':'rgba(100,100,100,0.7)',
+         borderWidth:1.5,borderDash:[4,3],
+         pointRadius:0,tension:0.4,fill:false,order:2},
+        {type:'line',
+         data:cx.map((x,i)=>({x,y:cyW[i]})),
+         borderColor:isDark?'#4faff5':'#1a6abf',
+         borderWidth:2,pointRadius:0,tension:0.4,fill:false,order:1},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:400,easing:'easeOutQuart'},
+      plugins:{legend:{display:false},tooltip:{
+        callbacks:{
+          title:i=>'Value: '+Number(i[0].raw.x).toFixed(4),
+          label:i=>'Count: '+i.raw.y
+        }
+      }},
+      scales:{
+        x:{type:'linear',min:lo,max:hi,
+          grid:{color:gColor},
+          ticks:{color:tColor,font:{family:'Courier New',size:10},maxTicksLimit:8},
+          title:{display:true,text:document.getElementById('partName').value||'Values',color:tColor,font:{size:11}}
+        },
+        y:{beginAtZero:true,
+          grid:{color:gColor},
+          ticks:{color:tColor,font:{family:'Courier New',size:10}},
+          title:{display:true,text:'Density',color:tColor,font:{size:11}}
+        }
+      }
+    },
+    plugins:[vlinePlugin]
+  });
+}
+
+/* ══ EXPORT ══ */
+function exportExcel() {
+  if(!lastStats){showToast('คำนวณก่อน Export','⚠');return;}
+  const wb=XLSX.utils.book_new();
+  const st=lastStats;
+  const rows=[
+    ['Process Capability Report'],['Part/Process',document.getElementById('partName').value],
+    ['Generated',new Date().toLocaleString('th-TH')],['N',st.n],[],
+    ['--- Specification ---'],
+    ['LSL',st.lsl],['Target',st.tgt],['USL',st.usl],[],
+    ['--- Statistics ---'],
+    ['Mean',st.mu],['Within Sigma',st.sigW],['Overall Sigma',st.sigO],
+    ['Stability Index',st.stab],[],
+    ['--- Within Capability ---'],
+    ['Index','Estimate'],
+    ['Cp',st.cp],['Cpk',st.cpk],['Cpl',st.cpl],['Cpu',st.cpu],['Cpm',st.cpm],[],
+    ['--- Overall Capability ---'],
+    ['Pp',st.pp],['Ppk',st.ppk],['Ppl',st.ppl],['Ppu',st.ppu],
+  ];
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb,ws,'Capability Report');
+  const ws2=XLSX.utils.aoa_to_sheet([['Data'],...appData.map(v=>[v])]);
+  XLSX.utils.book_append_sheet(wb,ws2,'Raw Data');
+  XLSX.writeFile(wb,'ProcessCapability.xlsx');
+}
+function exportPDF() {
+  if(!lastStats){showToast('คำนวณก่อน Export','⚠');return;}
+  const el=document.getElementById('reportArea');
+  html2pdf().set({
+    margin:0.3,filename:'ProcessCapability.pdf',
+    image:{type:'jpeg',quality:0.97},
+    html2canvas:{scale:2,useCORS:true},
+    jsPDF:{unit:'in',format:'a4',orientation:'landscape'}
+  }).from(el).save();
+}
+
+/* ══ TOAST ══ */
+let toastT=null;
+function showToast(msg,ico='✔') {
+  let t=document.getElementById('jmpToast');
+  if(!t){
+    t=document.createElement('div');t.id='jmpToast';
+    t.style.cssText='position:fixed;bottom:36px;right:20px;background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:9px 16px;font-size:0.78rem;color:var(--text-h);box-shadow:0 4px 20px var(--shadow);display:flex;align-items:center;gap:8px;z-index:999;transition:opacity .3s;opacity:0;pointer-events:none;';
+    document.body.appendChild(t);
+  }
+  t.innerHTML=`<span>${ico}</span><span>${msg}</span>`;
+  t.style.opacity='1';
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>{t.style.opacity='0';},3000);
+}
+
+/* ══ INIT ══ */
+window.addEventListener('load',()=>{
+  syncManual();
+  runCalc();
+});
+</script>
+</body>
+</html>
